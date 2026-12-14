@@ -446,6 +446,54 @@ describe("purchase authorization reference integrity across serializable retries
     expect(transaction.auditLog.create).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["purchase primary key", ["id"], "PURCHASE_ALREADY_EXECUTED"],
+    ["branch and folio columns", ["branchId", "folio"], "PURCHASE_FOLIO_ALREADY_EXISTS"],
+    ["named branch-folio constraint", "Purchase_branchId_folio_key", "PURCHASE_FOLIO_ALREADY_EXISTS"],
+  ])("maps a purchase unique conflict on %s to a stable domain error", async (_label, target, expectedCode) => {
+    const transaction = tx();
+    db.authorizationRequest.findUnique.mockResolvedValue(authorization());
+    const uniqueConflict = Object.assign(new Error("Unique constraint failed"), {
+      code: "P2002",
+      meta: { target },
+    });
+    transaction.purchase.create.mockRejectedValueOnce(uniqueConflict);
+    db.$transaction.mockImplementationOnce(async (callback: (value: any) => unknown) => callback(transaction));
+
+    await expect(
+      executeApprovedPurchaseReceipt({ requestId: "auth-1", executorId: "manager-1" }),
+    ).rejects.toThrow(expectedCode as string);
+
+    expect(db.$transaction).toHaveBeenCalledTimes(1);
+    expect(transaction.purchase.create).toHaveBeenCalledTimes(1);
+    expect(transaction.inventoryBalance.findUnique).not.toHaveBeenCalled();
+    expect(transaction.inventoryBalance.upsert).not.toHaveBeenCalled();
+    expect(transaction.inventoryMovement.create).not.toHaveBeenCalled();
+    expect(transaction.productCost.create).not.toHaveBeenCalled();
+    expect(transaction.auditLog.create).not.toHaveBeenCalled();
+  });
+
+  it("preserves an unrelated purchase unique conflict instead of misclassifying it", async () => {
+    const transaction = tx();
+    db.authorizationRequest.findUnique.mockResolvedValue(authorization());
+    const unrelatedConflict = Object.assign(new Error("Unrelated unique constraint"), {
+      code: "P2002",
+      meta: { target: ["supplierId"] },
+    });
+    transaction.purchase.create.mockRejectedValueOnce(unrelatedConflict);
+    db.$transaction.mockImplementationOnce(async (callback: (value: any) => unknown) => callback(transaction));
+
+    await expect(
+      executeApprovedPurchaseReceipt({ requestId: "auth-1", executorId: "manager-1" }),
+    ).rejects.toBe(unrelatedConflict);
+
+    expect(transaction.purchase.create).toHaveBeenCalledTimes(1);
+    expect(transaction.inventoryBalance.upsert).not.toHaveBeenCalled();
+    expect(transaction.inventoryMovement.create).not.toHaveBeenCalled();
+    expect(transaction.productCost.create).not.toHaveBeenCalled();
+    expect(transaction.auditLog.create).not.toHaveBeenCalled();
+  });
+
   it("rejects a retry when the approval record is replaced with another id", async () => {
     const transaction = tx();
     db.authorizationRequest.findUnique.mockResolvedValue(authorization());

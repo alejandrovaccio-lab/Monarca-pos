@@ -160,9 +160,25 @@ export async function executeApprovedPurchaseReceipt(input: { requestId: string;
     } catch (error) {
       if (typeof error === "object" && error !== null && (error as { code?: unknown }).code === "P2002") {
         const meta = (error as { meta?: { target?: unknown } }).meta;
-        const target = Array.isArray(meta?.target) ? meta.target : [];
-        if (target.includes("id")) {
+        const target = Array.isArray(meta?.target)
+          ? meta.target.map(String)
+          : typeof meta?.target === "string"
+            ? [meta.target]
+            : [];
+        const normalizedTarget = target.join(" ").toLowerCase();
+        if (
+          target.includes("id") ||
+          normalizedTarget.includes("purchase_pkey") ||
+          normalizedTarget.includes("purchase_id_key")
+        ) {
           throw new Error("PURCHASE_ALREADY_EXECUTED");
+        }
+        if (
+          (target.includes("branchId") && target.includes("folio")) ||
+          normalizedTarget.includes("branchid_folio") ||
+          normalizedTarget.includes("purchase_branchid_folio_key")
+        ) {
+          throw new Error("PURCHASE_FOLIO_ALREADY_EXISTS");
         }
       }
       throw error;
