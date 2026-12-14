@@ -28,8 +28,9 @@ function configureExecutionMocks(){
  const auditCreate=vi.fn().mockResolvedValue({id:"audit-1"});
  db.authorizationRequest.findUnique.mockResolvedValue(request);
  db.user.findUnique.mockResolvedValue(executor);
+ const queryRaw=vi.fn().mockResolvedValue([]);
  db.$transaction.mockImplementation(async (callback:any)=>callback({
-  $queryRaw:vi.fn().mockResolvedValue([]),
+  $queryRaw:queryRaw,
   authorizationRequest:{findUnique:currentAuthorizationFindUnique},
   user:{findUnique:executorFindUnique},
   authorizationApproval:{findFirst:approvalFindFirst},
@@ -39,7 +40,7 @@ function configureExecutionMocks(){
   inventoryMovement:{findFirst:movementFindFirst,create:movementCreate},
   auditLog:{create:auditCreate},
  }));
- return {currentAuthorizationFindUnique,branchProductFindUnique,executorFindUnique,approvalFindFirst,balanceFindUnique,upsert,movementFindFirst,movementCreate,auditCreate};
+ return {currentAuthorizationFindUnique,branchProductFindUnique,executorFindUnique,approvalFindFirst,balanceFindUnique,upsert,movementFindFirst,movementCreate,auditCreate,queryRaw};
 }
 
 beforeEach(()=>vi.clearAllMocks());
@@ -58,7 +59,7 @@ describe("physical inventory counts",()=>{
   db.branch.findUnique.mockResolvedValue({organizationId:"org-1"});db.product.findUnique.mockResolvedValue({organizationId:"org-1"});db.branchProduct.findUnique.mockResolvedValue({isEnabled:false,product:{organizationId:"org-1"}});db.employee.findUnique.mockResolvedValue({organizationId:"org-1"});db.inventoryBalance.findUnique.mockResolvedValue({quantity:12});
   await expect(requestPhysicalCount({branchId:"branch-1",productId:"product-1",requestedById:"user-1",employeeId:"emp-1",countedQuantity:9})).rejects.toThrow("BRANCH_PRODUCT_SCOPE_FORBIDDEN");
  });
- it("executes an approved count only through the authorized branch product",async()=>{canApproveAuthorization.mockResolvedValue(true);const {upsert,movementCreate,auditCreate}=configureExecutionMocks();const result=await executeApprovedPhysicalCount({requestId:"auth-1",executorId:"manager-1"});expect(result).toMatchObject({previousQuantity:12,countedQuantity:9,delta:-3,authorizationRequestId:"auth-1",authorizationApprovalId:"approval-1",inventoryMovementId:"movement-1",auditLogId:"audit-1"});expect(upsert).toHaveBeenCalled();expect(movementCreate).toHaveBeenCalledWith(expect.objectContaining({data:expect.objectContaining({referenceType:"PHYSICAL_COUNT",referenceId:"auth-1",quantity:-3})}));expect(auditCreate).toHaveBeenCalled();});
+ it("executes an approved count only through the authorized branch product",async()=>{canApproveAuthorization.mockResolvedValue(true);const {upsert,movementCreate,auditCreate,queryRaw,balanceFindUnique}=configureExecutionMocks();const result=await executeApprovedPhysicalCount({requestId:"auth-1",executorId:"manager-1"});expect(result).toMatchObject({previousQuantity:12,countedQuantity:9,delta:-3,authorizationRequestId:"auth-1",authorizationApprovalId:"approval-1",inventoryMovementId:"movement-1",auditLogId:"audit-1"});expect(queryRaw).toHaveBeenCalledOnce();expect(queryRaw.mock.invocationCallOrder[0]).toBeLessThan(balanceFindUnique.mock.invocationCallOrder[0]);expect(upsert).toHaveBeenCalled();expect(movementCreate).toHaveBeenCalledWith(expect.objectContaining({data:expect.objectContaining({referenceType:"PHYSICAL_COUNT",referenceId:"auth-1",quantity:-3})}));expect(auditCreate).toHaveBeenCalled();});
  it("blocks execution when the branch product assignment is missing",async()=>{canApproveAuthorization.mockResolvedValue(true);const {upsert,movementCreate,auditCreate,branchProductFindUnique}=configureExecutionMocks();branchProductFindUnique.mockResolvedValue(null);await expect(executeApprovedPhysicalCount({requestId:"auth-1",executorId:"manager-1"})).rejects.toThrow("BRANCH_PRODUCT_SCOPE_FORBIDDEN");expect(upsert).not.toHaveBeenCalled();expect(movementCreate).not.toHaveBeenCalled();expect(auditCreate).not.toHaveBeenCalled();});
  it("blocks execution when the branch product is disabled",async()=>{canApproveAuthorization.mockResolvedValue(true);const {upsert,movementCreate,auditCreate,branchProductFindUnique}=configureExecutionMocks();branchProductFindUnique.mockResolvedValue({isEnabled:false,product:{organizationId:"org-1"}});await expect(executeApprovedPhysicalCount({requestId:"auth-1",executorId:"manager-1"})).rejects.toThrow("BRANCH_PRODUCT_SCOPE_FORBIDDEN");expect(upsert).not.toHaveBeenCalled();expect(movementCreate).not.toHaveBeenCalled();expect(auditCreate).not.toHaveBeenCalled();});
  it("blocks execution without an authorized approver",async()=>{canApproveAuthorization.mockResolvedValue(false);await expect(executeApprovedPhysicalCount({requestId:"auth-1",executorId:"user-1"})).rejects.toThrow("AUTHORIZATION_APPROVER_REQUIRED");});
