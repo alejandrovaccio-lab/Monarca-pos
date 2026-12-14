@@ -213,8 +213,9 @@ describe("inventory adjustment authorization", () => {
       branchAccess: [{ branchId: "branch-1" }],
     });
     db.branchProduct.findUnique.mockImplementation(branchProductFindUnique);
+    const queryRaw = vi.fn().mockResolvedValue([]);
     db.$transaction.mockImplementation(async (callback: any) => callback({
-      $queryRaw: vi.fn().mockResolvedValue([]),
+      $queryRaw: queryRaw,
       user: { findUnique: executorFindUnique },
       authorizationRequest: { findUnique: currentAuthorizationFindUnique },
       authorizationApproval: { findFirst: authorizationApprovalFindFirst },
@@ -234,11 +235,12 @@ describe("inventory adjustment authorization", () => {
       executorFindUnique,
       authorizationApprovalFindFirst,
       branchProductFindUnique,
+      queryRaw,
     };
   }
 
   it("executes an approved count correction and writes movement and audit", async () => {
-    const { upsert, movement, audit, branchProductFindUnique } = configureExecutionMocks();
+    const { upsert, movement, audit, branchProductFindUnique, queryRaw, balanceFindUnique } = configureExecutionMocks();
 
     const result = await executeApprovedInventoryAdjustment({ requestId: "request-1", executorId: "manager-1" });
 
@@ -246,6 +248,8 @@ describe("inventory adjustment authorization", () => {
     expect(branchProductFindUnique).toHaveBeenCalledWith(expect.objectContaining({
       where: { branchId_productId: { branchId: "branch-1", productId: "product-1" } },
     }));
+    expect(queryRaw).toHaveBeenCalledOnce();
+    expect(queryRaw.mock.invocationCallOrder[0]).toBeLessThan(balanceFindUnique.mock.invocationCallOrder[0]);
     expect(upsert).toHaveBeenCalledWith(expect.objectContaining({
       create: expect.objectContaining({ quantity: 8 }),
       update: { quantity: 8 },
