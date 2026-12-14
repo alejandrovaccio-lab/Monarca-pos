@@ -248,8 +248,8 @@ describe("inventory adjustment authorization", () => {
     expect(branchProductFindUnique).toHaveBeenCalledWith(expect.objectContaining({
       where: { branchId_productId: { branchId: "branch-1", productId: "product-1" } },
     }));
-    expect(queryRaw).toHaveBeenCalledOnce();
-    expect(queryRaw.mock.invocationCallOrder[0]).toBeLessThan(balanceFindUnique.mock.invocationCallOrder[0]);
+    expect(queryRaw).toHaveBeenCalledTimes(2);
+    expect(queryRaw.mock.invocationCallOrder[1]).toBeLessThan(balanceFindUnique.mock.invocationCallOrder[0]);
     expect(upsert).toHaveBeenCalledWith(expect.objectContaining({
       create: expect.objectContaining({ quantity: 8 }),
       update: { quantity: 8 },
