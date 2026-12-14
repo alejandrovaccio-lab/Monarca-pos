@@ -172,6 +172,8 @@ export async function executeApprovedPhysicalCount(input: {
     const employee = await tx.employee.findUnique({ where: { id: currentRequested.employeeId }, select: { organizationId: true } });
     if (!employee || employee.organizationId !== currentAuthorization.organizationId) throw new Error("EMPLOYEE_BRANCH_INVALID");
 
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${currentAuthorization.branchId}), hashtext(${currentAuthorization.entityId}))`;
+
     const current = await tx.inventoryBalance.findUnique({
       where: { branchId_productId: { branchId: currentAuthorization.branchId!, productId: currentAuthorization.entityId! } },
     });
