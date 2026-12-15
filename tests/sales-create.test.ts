@@ -49,9 +49,9 @@ function transactionMocks() {
 
 describe("sale creation", () => {
   it("creates a paid sale, decrements inventory and records an item-scoped sale movement", async () => {
-    setupContext(); const {inventoryUpdate,movementCreate,saleCreate,auditCreate,branchProductFindUnique}=transactionMocks();
+    setupContext(); const {queryRaw,inventoryUpdate,movementCreate,saleCreate,auditCreate,branchProductFindUnique}=transactionMocks();
     const result=await createSale({branchId:"branch-1",registerSessionId:"session-1",cashierId:"cashier-1",folio:"V-TEST",items:[{productId:"product-1",quantity:2}],payments:[{method:"CASH",amount:20}]});
-    expect(result.total).toBe("20.00"); expect(branchProductFindUnique).toHaveBeenCalled(); expect(inventoryUpdate).toHaveBeenCalled(); expect(movementCreate).toHaveBeenCalledWith(expect.objectContaining({data:expect.objectContaining({type:"SALE",referenceType:"SALE_ITEM",referenceId:expect.any(String)})})); expect(movementCreate.mock.calls[0][0].data.referenceId).not.toBe("sale-1"); expect(movementCreate.mock.calls[0][0].data.notes).toContain("saleId="); expect(movementCreate.mock.calls[0][0].data.notes).toContain("saleItemId="); expect(saleCreate).toHaveBeenCalledOnce(); expect(auditCreate).toHaveBeenCalled();
+    expect(result.total).toBe("20.00"); expect(branchProductFindUnique).toHaveBeenCalled(); expect(queryRaw).toHaveBeenCalledOnce(); expect(queryRaw.mock.invocationCallOrder[0]).toBeLessThan(inventoryUpdate.mock.invocationCallOrder[0]); expect(inventoryUpdate).toHaveBeenCalled(); expect(movementCreate).toHaveBeenCalledWith(expect.objectContaining({data:expect.objectContaining({type:"SALE",referenceType:"SALE_ITEM",referenceId:expect.any(String)})})); expect(movementCreate.mock.calls[0][0].data.referenceId).not.toBe("sale-1"); expect(movementCreate.mock.calls[0][0].data.notes).toContain("saleId="); expect(movementCreate.mock.calls[0][0].data.notes).toContain("saleItemId="); expect(saleCreate).toHaveBeenCalledOnce(); expect(auditCreate).toHaveBeenCalled();
   });
 
   it("uses the latest effective global ProductPrice when no branch-specific price exists", async () => {
