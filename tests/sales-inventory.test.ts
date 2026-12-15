@@ -136,7 +136,9 @@ describe("authorized sale inventory restoration", () => {
     const result = await executeApprovedSaleChange({ requestId: "request-1", executorId: "manager-1" });
 
     expect(result.status).toBe("REFUNDED");
-    expect(queryRaw).toHaveBeenCalledOnce();
+    expect(queryRaw).toHaveBeenCalledTimes(3);
+    expect(queryRaw.mock.invocationCallOrder[1]).toBeLessThan(upsert.mock.invocationCallOrder[0]);
+    expect(queryRaw.mock.invocationCallOrder[2]).toBeLessThan(upsert.mock.invocationCallOrder[0]);
     expect(branchProductFindMany).toHaveBeenCalledOnce();
     expect(updateMany).toHaveBeenCalledWith({
       where: { id: "sale-1", status: "COMPLETED" },
