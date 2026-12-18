@@ -93,6 +93,10 @@ export async function createSale(input: {
   if(!paid.eq(total))throw new Error("PAYMENT_TOTAL_MISMATCH");
   const saleId=randomUUID(); const folio=input.folio?.trim()||generateFolio(); if(!folio)throw new Error("SALE_FOLIO_REQUIRED");
   const execute=async(tx:Prisma.TransactionClient)=>{
+    const inventoryProductIds=[...new Set(preparedItems.map((item)=>item.productId))].sort();
+    for(const productId of inventoryProductIds){
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${input.branchId}), hashtext(${productId}))`;
+    }
     for(const item of preparedItems){
       const branchProduct=await tx.branchProduct.findUnique({where:{branchId_productId:{branchId:input.branchId,productId:item.productId}},select:{isEnabled:true,product:{select:{organizationId:true,status:true}}}});
       if(!branchProduct||!branchProduct.isEnabled||branchProduct.product.organizationId!==branch.organizationId||branchProduct.product.status!=="ACTIVE")throw new Error("PRODUCT_NOT_AVAILABLE_AT_BRANCH");

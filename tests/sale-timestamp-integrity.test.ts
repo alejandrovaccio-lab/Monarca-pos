@@ -15,7 +15,7 @@ describe("sale timestamp integrity",()=>{
  });
  it("allows a current sale timestamp",async()=>{
    context();
-   const tx={branchProduct:{findUnique:vi.fn().mockResolvedValue({isEnabled:true,product:{organizationId:"o",status:"ACTIVE"}})},inventoryBalance:{updateMany:vi.fn().mockResolvedValue({count:1})},inventoryMovement:{create:vi.fn()},sale:{create:vi.fn().mockResolvedValue({id:"sale",items:[],payments:[]})},auditLog:{create:vi.fn()}};
+   const tx={$queryRaw:vi.fn().mockResolvedValue([]),branchProduct:{findUnique:vi.fn().mockResolvedValue({isEnabled:true,product:{organizationId:"o",status:"ACTIVE"}})},inventoryBalance:{updateMany:vi.fn().mockResolvedValue({count:1})},inventoryMovement:{create:vi.fn()},sale:{create:vi.fn().mockResolvedValue({id:"sale",items:[],payments:[]})},auditLog:{create:vi.fn()}};
    db.$transaction.mockImplementation(async(cb:any)=>cb(tx));
    await expect(createSale({branchId:"b",registerSessionId:"s",cashierId:"u",items:[{productId:"p",quantity:1}],payments:[{method:"CASH",amount:10}]})).resolves.toMatchObject({total:"10.00"});
  });

@@ -119,6 +119,10 @@ export async function executeApprovedSaleChange(input: {
       throw new Error("BRANCH_PRODUCT_SCOPE_FORBIDDEN");
     }
 
+    for (const productId of [...productIds].sort()) {
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${sale.branchId}), hashtext(${productId}))`;
+    }
+
     const approval = currentAuthorization.approvals[0];
     if (!approval) throw new Error("AUTHORIZATION_TRACE_BROKEN");
 
