@@ -62,6 +62,7 @@ function approvedAuthorization() {
 function transaction() {
   const authorization = approvedAuthorization();
   return {
+    $queryRaw: vi.fn().mockResolvedValue([]),
     authorizationRequest: { findUnique: vi.fn().mockResolvedValue(authorization) },
     user: { findUnique: vi.fn().mockResolvedValue({ status: "ACTIVE", organizationId: "org-1", branchAccess: [{ branchId: "branch-1" }], roles: [{ role: { name: "GERENTE" } }] }) },
     authorizationApproval: { findFirst: vi.fn().mockResolvedValue({ id: "approval-1", approverId: "manager-1", decision: "APPROVED", approvedAt: new Date("2026-09-29T10:04:00.000Z") }) },
@@ -87,6 +88,8 @@ describe("approved purchase execution flow", () => {
     await expect(executeApprovedPurchaseReceipt({ requestId: "auth-1", executorId: "manager-1" }))
       .resolves.toMatchObject({ id: "purchase-1", folio: "FAC-507" });
 
+    expect(tx.$queryRaw).toHaveBeenCalledOnce();
+    expect(tx.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(tx.inventoryBalance.findUnique.mock.invocationCallOrder[0]);
     expect(tx.purchase.create).toHaveBeenCalledOnce();
     expect(tx.inventoryBalance.upsert).toHaveBeenCalledWith(expect.objectContaining({ update: { quantity: 15 } }));
     expect(tx.inventoryMovement.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ type: "PURCHASE", quantity: 10, unitCost: 25, referenceType: "PURCHASE", referenceId: "purchase-1", userId: "manager-1", employeeId: "emp-1" }) }));
