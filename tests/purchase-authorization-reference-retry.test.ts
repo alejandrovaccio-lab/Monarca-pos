@@ -63,6 +63,7 @@ function authorization() {
 
 function tx() {
   return {
+    $queryRaw: vi.fn().mockResolvedValue([]),
     authorizationRequest: { findUnique: vi.fn().mockResolvedValue(authorization()) },
     user: {
       findUnique: vi.fn().mockResolvedValue({
