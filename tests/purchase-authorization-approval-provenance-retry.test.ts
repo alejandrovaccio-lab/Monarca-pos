@@ -45,6 +45,7 @@ function authorization() {
 
 function tx() {
   return {
+    $queryRaw: vi.fn().mockResolvedValue([]),
     authorizationRequest: { findUnique: vi.fn().mockResolvedValue(authorization()) },
     user: { findUnique: vi.fn().mockImplementation(async ({ where }: any) =>
       where.id === "requester-1"

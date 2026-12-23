@@ -63,6 +63,7 @@ function authorization(requestedDataOverrides: Record<string, unknown> = {}) {
 
 function transaction() {
   return {
+    $queryRaw: vi.fn().mockResolvedValue([]),
     authorizationRequest: { findUnique: vi.fn() },
     user: { findUnique: vi.fn().mockResolvedValue({ status: "ACTIVE", organizationId: "org-1", branchAccess: [{ branchId: "branch-1" }], roles: [{ role: { name: "GERENTE" } }] }) },
     authorizationApproval: { findFirst: vi.fn().mockResolvedValue({ id: "approval-1", approverId: "manager-1", decision: "APPROVED", approvedAt }) },

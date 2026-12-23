@@ -154,6 +154,11 @@ export async function executeApprovedPurchaseReceipt(input: { requestId: string;
     const products = await tx.product.findMany({ where: { id: { in: productIds }, organizationId: currentAuthorization.organizationId, status: "ACTIVE", branchProducts: { some: { branchId: currentAuthorization.branchId!, isEnabled: true } } }, select: { id: true } });
     if (products.length !== productIds.length) throw new Error("PURCHASE_PRODUCT_INVALID");
 
+    const inventoryProductIds = [...new Set(currentRequested.items.map((item) => item.productId))].sort();
+    for (const productId of inventoryProductIds) {
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${currentAuthorization.branchId}), hashtext(${productId}))`;
+    }
+
     let purchase;
     try {
       purchase = await tx.purchase.create({ data: { id: currentRequested.purchaseId, branchId: currentAuthorization.branchId!, supplierId: currentRequested.supplierId, folio: currentFolio, purchasedAt: currentPurchasedAt, items: { create: currentRequested.items.map((item) => ({ productId: item.productId, quantity: item.quantity, unitCost: item.unitCost, taxRate: item.taxRate ?? null })) } } });
